@@ -1,0 +1,1491 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-power="balanced">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>ENDFIELD // MODEL PICKER UI</title>
+<style>
+:root{
+ --bg:#0E0F11;--surface:#141518;--panel:#181A1E;--trough:#0B0C0E;--elev:#1E2025;--k3:#22252A;--k4:#2F333B;
+ --g1:#282C32;--g2:#6E7580;--g3:#9AA1AA;--g4:#C8CDD4;--w0:#F2F3F4;--w1:#FFFFFF;
+ --y:#FFF44F;--y2:#FFE600;--y-ink:#0E0F11;--y-dim:rgba(255,244,79,.10);--y-line:rgba(255,244,79,.52);
+ --y-badge-bg:#FFE600;--y-badge-fg:#0E0F11;
+ --grid-sm:rgba(255,255,255,.032);--grid-lg:rgba(255,255,255,.072);--grain-op:.036;
+ --corner-l:rgba(255,255,255,.22);--hover:rgba(255,255,255,.06);
+ --bar-bg:#121316;--bar-fg:#F2F3F4;--top:#0B0C0E;--err:#FF5A4E;
+ --shadow:0 24px 64px rgba(0,0,0,.64),0 0 0 1px rgba(255,255,255,.06);
+ --display:"Bahnschrift","DIN Alternate","Segoe UI",sans-serif;
+ --sans:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+ --mono:"Cascadia Mono","Consolas","Courier New",monospace;
+}
+[data-theme=light]{
+ --bg:#F4F5F7;--surface:#FFFFFF;--panel:#ECEDF0;--trough:#E5E7EB;--elev:#FFFFFF;--k3:#E7E9ED;--k4:#C8CCD3;
+ --g1:#D5D9DF;--g2:#68707A;--g3:#4A515A;--g4:#2E333B;--w0:#141518;--w1:#0A0B0D;
+ --y:#FFE600;--y2:#E5CE00;--y-ink:#0E0F11;--y-dim:rgba(255,230,0,.24);--y-line:rgba(20,21,24,.45);
+ --y-badge-bg:#141518;--y-badge-fg:#FFFFFF;
+ --grid-sm:rgba(20,21,24,.045);--grid-lg:rgba(20,21,24,.095);--grain-op:.025;
+ --corner-l:rgba(20,21,24,.34);--hover:rgba(20,21,24,.06);
+ --bar-bg:#141518;--bar-fg:#F4F5F7;--top:#141518;--err:#D92D20;
+ --shadow:0 20px 52px rgba(20,21,24,.18),0 0 0 1px rgba(20,21,24,.14);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--w0);font:13.5px/1.45 var(--sans);overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;user-select:none;white-space:nowrap}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--y);outline-offset:-2px}
+svg{display:block;flex:none}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* 顶部精简预览工具栏 */
+#topbar{
+ height:42px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:0 16px;background:var(--top);color:#F2F3F4;border-bottom:1px solid var(--k4);position:relative;z-index:10;
+}
+.brand-mark{display:flex;align-items:center;gap:10px;font:700 12px/1 var(--display);letter-spacing:.14em}
+.brand-stripe{width:24px;height:10px;background:repeating-linear-gradient(-45deg,var(--y) 0 3px,#111214 3px 6px);flex:none}
+.brand-mark small{color:#8E95A0;font:10.5px/1 var(--mono);letter-spacing:.06em;font-weight:400}
+.tb-group{display:flex;align-items:center;gap:8px}
+.seg{display:inline-flex;border:1px solid #31363E;background:#16181C}
+.seg button{height:26px;padding:0 10px;font:600 11px/1 var(--display);letter-spacing:.08em;color:#9DA4AE;border-right:1px solid #2A2E35}
+.seg button:last-child{border-right:0}
+.seg button:hover{color:#FFFFFF;background:rgba(255,255,255,.06)}
+.seg button[aria-pressed=true]{background:var(--y);color:#0E0F11}
+.tb-btn{height:28px;padding:0 10px;border:1px solid #343942;background:#181B20;color:#E8EAED;font:600 11px/1 var(--display);letter-spacing:.08em}
+.tb-btn:hover{border-color:var(--y);color:#FFFFFF}
+.tb-vr{width:1px;height:16px;background:#31363E}
+
+/* 舞台与纯矢量工业背景 */
+#stage{
+ position:relative;height:calc(100% - 42px);display:flex;flex-direction:column;
+ align-items:center;justify-content:flex-end;padding:18px 24px 20px;overflow:hidden;isolation:isolate;
+}
+.bg-grid{
+ position:absolute;inset:0;pointer-events:none;z-index:0;
+ background-image:
+  repeating-linear-gradient(0deg,var(--grid-sm) 0 1px,transparent 1px 24px),
+  repeating-linear-gradient(90deg,var(--grid-sm) 0 1px,transparent 1px 24px),
+  repeating-linear-gradient(0deg,var(--grid-lg) 0 1px,transparent 1px 120px),
+  repeating-linear-gradient(90deg,var(--grid-lg) 0 1px,transparent 1px 120px);
+}
+.bg-grain{
+ position:absolute;inset:0;pointer-events:none;z-index:0;opacity:var(--grain-op);
+ background-repeat:repeat;background-size:160px 160px;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+.bg-word{
+ position:absolute;left:34px;top:24px;z-index:0;pointer-events:none;user-select:none;
+ font:700 clamp(76px,10vw,148px)/.84 var(--display);font-stretch:condensed;letter-spacing:-.02em;
+ color:transparent;-webkit-text-stroke:1px var(--grid-lg);
+}
+.bg-band{
+ position:absolute;right:0;top:18px;height:26px;padding:0 18px 0 0;z-index:0;pointer-events:none;
+ display:flex;align-items:center;gap:10px;background:var(--bar-bg);color:var(--bar-fg);
+ font:9.5px/1 var(--display);letter-spacing:.15em;
+}
+.bg-band::before{content:"";width:22px;height:100%;background:repeating-linear-gradient(-45deg,var(--y) 0 4px,#0E0F11 4px 8px)}
+.bg-ruler{
+ position:absolute;right:14px;top:64px;bottom:78px;width:14px;pointer-events:none;z-index:0;opacity:.45;
+ background-image:
+  repeating-linear-gradient(180deg,var(--g2) 0 1px,transparent 1px 8px),
+  repeating-linear-gradient(180deg,var(--g3) 0 1px,transparent 1px 40px);
+ background-size:5px 100%,11px 100%;background-repeat:no-repeat;background-position:right top;
+}
+.corner-l{position:absolute;width:16px;height:16px;border:0 solid var(--corner-l);pointer-events:none;z-index:1}
+.corner-l.tl{left:10px;top:10px;border-width:1.5px 0 0 1.5px}
+.corner-l.tr{right:10px;top:10px;border-width:1.5px 1.5px 0 0}
+.corner-l.bl{left:10px;bottom:10px;border-width:0 0 1.5px 1.5px}
+.corner-l.br{right:10px;bottom:10px;border-width:0 1.5px 1.5px 0}
+.bg-meta{position:absolute;left:28px;bottom:10px;font:9px/1 var(--mono);color:var(--g2);letter-spacing:.08em;pointer-events:none;z-index:1}
+
+/* 居中单弹窗布局 */
+#workspace{
+ position:relative;z-index:2;width:min(760px,100%);max-height:100%;min-height:0;
+ display:flex;flex-direction:column;gap:12px;margin-top:auto;
+}
+
+/* 核心组件 A：紧凑单弹窗模型选择器 */
+#pickerPanel{
+ position:relative;width:min(532px,100%);max-height:calc(100vh - 188px);min-height:0;
+ background:var(--surface);border:1px solid var(--k4);box-shadow:var(--shadow);
+ clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,14px 100%,0 calc(100% - 14px));
+ display:flex;flex-direction:column;overflow:hidden;
+ transform-origin:bottom left;transition:opacity 180ms ease,transform 180ms ease,border-color 200ms ease;
+}
+#pickerPanel.is-closed{opacity:0;transform:translate3d(0,10px,0);pointer-events:none;visibility:hidden}
+#pickerPanel::before{content:"";position:absolute;left:0;top:0;right:0;height:2px;background:var(--y);z-index:3}
+[data-theme=light] #pickerPanel::before{background:#141518}
+.persist-beacon{
+ position:absolute;left:0;top:0;width:62px;height:2px;z-index:4;pointer-events:none;opacity:0;
+ background:linear-gradient(90deg,transparent,#FFFFFF,var(--y),transparent);
+ will-change:transform,opacity;
+}
+#pickerPanel[data-tier=persistent] .persist-beacon{opacity:1;animation:persistGlide 3.4s ease-in-out infinite alternate}
+[data-theme=light] #pickerPanel[data-tier=persistent] .persist-beacon{background:linear-gradient(90deg,transparent,#FFE600,#141518,transparent)}
+#pickerPanel[data-tier=ultra]{border-color:var(--y-line)}
+[data-theme=light] #pickerPanel[data-tier=ultra]{border-color:#141518}
+@keyframes persistGlide{0%{transform:translate3d(-12px,0,0)}100%{transform:translate3d(482px,0,0)}}
+
+.pk-head{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:10px 14px 9px;border-bottom:1px solid var(--g1);background:var(--panel);flex:none;
+}
+.pk-title{display:flex;align-items:center;gap:8px;font:700 12px/1 var(--display);letter-spacing:.14em;color:var(--w0)}
+.pk-idx{background:var(--y-badge-bg);color:var(--y-badge-fg);padding:3px 6px;font:700 10px/1 var(--display);letter-spacing:.08em}
+.pk-hatch{width:38px;height:9px;background:repeating-linear-gradient(-45deg,var(--y) 0 3px,#111214 3px 6px);opacity:.9}
+[data-theme=light] .pk-hatch{background:repeating-linear-gradient(-45deg,#141518 0 3px,transparent 3px 6px);opacity:.55}
+.pk-keys{font:9.5px/1 var(--mono);color:var(--g3);letter-spacing:.03em}
+
+/* 精简无描述单行模型列表 */
+.pk-list{flex:1;min-height:0;overflow:auto;padding:8px 10px 6px;scrollbar-width:thin;display:flex;flex-direction:column;gap:3px}
+.sec-label{
+ display:flex;align-items:center;justify-content:space-between;padding:3px 6px;
+ font:700 10px/1 var(--display);letter-spacing:.14em;color:var(--g2);
+}
+.m-row{
+ position:relative;display:grid;grid-template-columns:26px minmax(0,1fr) auto 46px 14px;
+ align-items:center;gap:10px;width:100%;height:38px;padding:0 10px;text-align:left;
+ border:1px solid transparent;background:transparent;transition:background 120ms ease,border-color 120ms ease;
+}
+.m-row:hover{background:var(--hover);border-color:var(--g1)}
+.m-row.active{
+ background:var(--y-dim);border-color:var(--y-line);border-left:3px solid var(--y);padding-left:8px;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);
+}
+[data-theme=light] .m-row.active{background:rgba(255,230,0,.22);border-color:rgba(20,21,24,.34);border-left-color:#141518}
+.m-row.active::after{
+ content:"";position:absolute;right:0;top:0;bottom:0;width:10px;pointer-events:none;
+ background:repeating-linear-gradient(-45deg,var(--y) 0 2px,transparent 2px 5px);opacity:.4;
+}
+[data-theme=light] .m-row.active::after{background:repeating-linear-gradient(-45deg,#141518 0 2px,transparent 2px 5px);opacity:.18}
+.m-ico{
+ width:26px;height:26px;border:1px solid var(--g1);background:var(--panel);
+ display:grid;place-items:center;color:var(--g4);flex:none;
+}
+.m-row.active .m-ico{border-color:var(--y);color:var(--y);background:#121316}
+[data-theme=light] .m-row.active .m-ico{border-color:#141518;color:#FFE600;background:#141518}
+.m-name{font:700 13.5px/1 var(--display);letter-spacing:.03em;color:var(--w0);text-align:left;overflow:hidden;text-overflow:ellipsis}
+.m-tag{
+ padding:2px 6px;border:1px solid var(--g1);font:700 9.5px/1 var(--display);
+ letter-spacing:.1em;color:var(--g3);background:var(--panel);
+}
+.m-row.active .m-tag{background:var(--y-badge-bg);color:var(--y-badge-fg);border-color:var(--y-badge-bg)}
+.m-ctx{font:600 10.5px/1 var(--mono);color:var(--g4);text-align:right;white-space:nowrap}
+.m-check{width:9px;height:9px;border:1px solid var(--g2);justify-self:center;position:relative;z-index:1}
+.m-row.active .m-check{background:var(--y);border-color:var(--y)}
+[data-theme=light] .m-row.active .m-check{background:#141518;border-color:#141518}
+
+/* 可折叠历史模型分区 */
+.leg-wrap{border-top:1px dashed var(--g1);margin-top:4px;padding-top:4px}
+.leg-toggle{
+ width:100%;justify-content:space-between;padding:5px 8px;color:var(--g3);
+ font:700 10px/1 var(--display);letter-spacing:.12em;
+}
+.leg-toggle:hover{color:var(--w0);background:var(--hover)}
+.leg-toggle .arr{width:13px;height:13px;transition:transform 160ms ease}
+.leg-toggle[aria-expanded=true] .arr{transform:rotate(180deg)}
+#legacyList{display:flex;flex-direction:column;gap:3px;padding-top:3px}
+#legacyList[hidden]{display:none}
+
+/* 快速模式小闪电行 */
+.fast-row{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:8px 14px;border-top:1px solid var(--g1);background:var(--surface);flex:none;
+}
+.fast-info{display:flex;align-items:center;gap:8px}
+.bolt-box{
+ width:24px;height:24px;border:1px solid var(--g1);background:var(--panel);
+ display:grid;place-items:center;color:var(--g3);flex:none;transition:border-color 120ms,background 120ms;
+}
+.fast-row[data-fast=true] .bolt-box{border-color:var(--y);background:var(--y);color:#0E0F11}
+[data-theme=light] .fast-row[data-fast=true] .bolt-box{border-color:#141518;background:#FFE600;color:#0E0F11}
+.fast-row[data-fast=true] .bolt-ico{animation:boltPulse 1.05s ease-in-out infinite}
+@keyframes boltPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.16);opacity:.76}}
+.fast-label{display:flex;flex-direction:column;gap:1px}
+.fast-label strong{font:700 11.5px/1.1 var(--display);letter-spacing:.08em;color:var(--w0)}
+.fast-label span{font:10px/1 var(--mono);color:var(--g2);letter-spacing:.04em}
+.fast-row[data-fast=true] .fast-label span{color:var(--y)}
+[data-theme=light] .fast-row[data-fast=true] .fast-label span{color:#141518;font-weight:600}
+
+.ind-switch{
+ position:relative;width:40px;height:20px;border:1px solid var(--g2);background:var(--panel);padding:0;
+ justify-content:flex-start;transition:border-color 140ms,background 140ms;
+}
+.ind-switch i{
+ display:block;width:14px;height:14px;background:var(--g3);margin-left:2px;
+ transform:translate3d(0,0,0);transition:transform 160ms ease,background 140ms;
+}
+.ind-switch[aria-checked=true]{border-color:var(--y);background:var(--y-dim)}
+.ind-switch[aria-checked=true] i{background:var(--y);transform:translate3d(20px,0,0)}
+[data-theme=light] .ind-switch[aria-checked=true]{border-color:#141518;background:#FFE600}
+[data-theme=light] .ind-switch[aria-checked=true] i{background:#0E0F11}
+
+/* ================================================================
+   终末地「协议总线精密推杆（Protocol Effort Fader）」
+   左段 36px 主槽 + 中段 24px 机械保险闸门 + 右段 82px 独立永续舱
+   ================================================================ */
+.pk-effort{
+ position:relative;padding:11px 14px 12px;border-top:1px solid var(--g1);background:var(--panel);flex:none;
+ display:flex;flex-direction:column;gap:8px;
+}
+.eff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;height:18px}
+.eff-head-left{display:flex;align-items:center;gap:7px;font:700 10px/1 var(--display);letter-spacing:.14em;color:var(--g3)}
+.fast-chip{
+ display:none;align-items:center;gap:3px;padding:2px 6px;background:var(--y);color:#0E0F11;
+ border:1px solid var(--y);font:700 9.5px/1 var(--mono);letter-spacing:.04em;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%);
+}
+[data-theme=light] .fast-chip{background:#FFE600;border-color:#141518;color:#0E0F11}
+.pk-effort[data-fast=true] .fast-chip{display:inline-flex}
+.eff-head-right{display:flex;align-items:center;gap:8px}
+.eff-badge{
+ padding:3px 8px;border:1px solid var(--g1);background:var(--surface);
+ font:700 10px/1 var(--display);letter-spacing:.11em;color:var(--w0);
+}
+.eff-badge.is-flash{animation:badgePop 180ms ease-out}
+@keyframes badgePop{0%{opacity:.45;transform:scale(.94)}100%{opacity:1;transform:scale(1)}}
+.pk-effort[data-tier=ultra] .eff-badge{background:var(--y);color:#0E0F11;border-color:var(--y)}
+[data-theme=light] .pk-effort[data-tier=ultra] .eff-badge{background:#FFE600;color:#0E0F11;border-color:#141518}
+.pk-effort[data-tier=persistent] .eff-badge{background:var(--w0);color:var(--bg);border-color:var(--w0)}
+[data-theme=light] .pk-effort[data-tier=persistent] .eff-badge{background:#141518;color:#FFFFFF;border-color:#141518}
+
+/* 永续模式专属：5 根同步律动微声波 */
+.persist-wave{display:none;height:13px;align-items:center;gap:2px;color:var(--y)}
+[data-theme=light] .persist-wave{color:#141518}
+.pk-effort[data-tier=persistent] .persist-wave{display:inline-flex}
+.persist-wave i{width:2.5px;height:100%;background:currentColor;transform-origin:center;animation:pWave .9s ease-in-out infinite alternate}
+.persist-wave i:nth-child(1){animation-delay:-.12s;height:52%}
+.persist-wave i:nth-child(2){animation-delay:-.48s;height:86%}
+.persist-wave i:nth-child(3){animation-delay:-.78s;height:100%}
+.persist-wave i:nth-child(4){animation-delay:-.30s;height:70%}
+.persist-wave i:nth-child(5){animation-delay:-.64s;height:44%}
+.pk-effort[data-tier=persistent][data-fast=true] .persist-wave i{animation-duration:.38s}
+@keyframes pWave{from{transform:scaleY(.35);opacity:.65}to{transform:scaleY(1);opacity:1}}
+
+/* 三段物理舞台 */
+.fader-stage{display:grid;grid-template-columns:minmax(0,1fr) 24px 82px;align-items:start;column-gap:0}
+.fader-stage.no-persist{grid-template-columns:minmax(0,1fr)}
+.fader-stage.no-persist .interlock-gate,
+.fader-stage.no-persist .persist-col{display:none}
+.main-fader-zone{display:flex;flex-direction:column;gap:5px;min-width:0}
+
+/* 左段：36px 凹槽轨道 / 46px 交互热区 */
+.fader-shell{
+ position:relative;height:46px;display:flex;align-items:center;cursor:pointer;
+ touch-action:none;user-select:none;padding:0 13px;outline:none;
+}
+.fader-trough{
+ position:relative;width:100%;height:36px;background:var(--trough);overflow:hidden;
+ border:1px solid var(--k4);
+ clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+ transition:border-color 180ms ease;
+}
+.pk-effort[data-tier=ultra] .fader-trough{border-color:var(--y);animation:ultraFrame 1s ease-in-out infinite alternate}
+[data-theme=light] .pk-effort[data-tier=ultra] .fader-trough{border-color:#141518}
+.pk-effort[data-tier=persistent] .fader-trough{border-color:var(--y)}
+[data-theme=light] .pk-effort[data-tier=persistent] .fader-trough{border-color:#141518}
+@keyframes ultraFrame{from{border-color:rgba(255,244,79,.48)}to{border-color:#FFF44F}}
+
+/* 凹槽内双排毫米分度尺 + 微弱档位水印 */
+.trough-ruler{
+ position:absolute;inset:0;pointer-events:none;z-index:1;
+ background-image:
+  repeating-linear-gradient(90deg,rgba(255,255,255,.11) 0 1px,transparent 1px 6px),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 1px,transparent 1px 30px),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.11) 0 1px,transparent 1px 6px);
+ background-size:100% 3px,100% 5px,100% 3px;
+ background-position:left top,left top,left bottom;
+ background-repeat:no-repeat;
+}
+[data-theme=light] .trough-ruler{
+ background-image:
+  repeating-linear-gradient(90deg,rgba(20,21,24,.18) 0 1px,transparent 1px 6px),
+  repeating-linear-gradient(90deg,rgba(20,21,24,.30) 0 1px,transparent 1px 30px),
+  repeating-linear-gradient(90deg,rgba(20,21,24,.18) 0 1px,transparent 1px 6px);
+}
+.trough-marks{position:absolute;inset:0;pointer-events:none;z-index:1}
+.trough-marks span{
+ position:absolute;bottom:3px;transform:translateX(-50%);
+ font:700 8px/1 var(--mono);color:rgba(255,255,255,.16);letter-spacing:.04em;
+}
+[data-theme=light] .trough-marks span{color:rgba(20,21,24,.22)}
+.trough-tx{
+ position:absolute;left:5px;top:4px;z-index:3;pointer-events:none;
+ font:700 7.5px/1 var(--mono);color:var(--g2);letter-spacing:.04em;opacity:.8;
+}
+.trough-ticks{position:absolute;inset:0;pointer-events:none;z-index:2}
+.trough-ticks i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.08);transform:translateX(-.5px)}
+[data-theme=light] .trough-ticks i{background:rgba(20,21,24,.12)}
+.trough-ticks i::after{content:"";position:absolute;left:0;bottom:0;width:1px;height:6px;background:rgba(255,255,255,.28)}
+[data-theme=light] .trough-ticks i::after{background:rgba(20,21,24,.38)}
+.trough-ticks i.lit::after{background:var(--y)}
+[data-theme=light] .trough-ticks i.lit::after{background:#141518}
+
+/* Canvas 2D 非重复协议数据流层 */
+#streamCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none}
+
+/* 工业金属推杆（26px × 40px 双斜切肩角 + 3 道机械防滑刻槽） */
+.fader-knob{
+ position:absolute;left:13px;top:50%;width:26px;height:40px;margin-left:-13px;margin-top:-20px;
+ z-index:4;pointer-events:none;transform:translate3d(0,0,0);
+ transition:transform 140ms cubic-bezier(.22,1,.36,1),opacity 140ms ease;will-change:transform,opacity;
+}
+.fader-shell.is-dragging .fader-knob{transition:none}
+.pk-effort[data-tier=persistent] .fader-knob{opacity:0}
+.knob-body{
+ position:absolute;inset:0 2px;background:#16181C;border:1.5px solid var(--y);
+ display:flex;align-items:center;justify-content:center;gap:2.5px;
+ clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px);
+}
+[data-theme=light] .knob-body{background:#FFFFFF;border-color:#141518}
+.knob-ridge{width:1.5px;height:14px;background:var(--g2);opacity:.7}
+.knob-ridge.main{width:2px;height:20px;background:var(--y);opacity:1}
+[data-theme=light] .knob-ridge.main{background:#141518}
+.knob-cap{position:absolute;left:50%;top:3px;width:6px;height:2px;margin-left:-3px;background:var(--y);opacity:.9}
+.knob-cap.b{top:auto;bottom:3px}
+[data-theme=light] .knob-cap{background:#141518}
+
+/* 卡榫微方框脉冲（无 45° 菱形） */
+.snap-box{
+ position:absolute;inset:-2px 0;border:1px solid var(--y);opacity:0;pointer-events:none;transform:scale(.88);
+}
+[data-theme=light] .snap-box{border-color:#141518}
+.fader-knob.is-snap .snap-box{animation:snapBox 240ms ease-out}
+@keyframes snapBox{0%{opacity:.95;transform:scale(.9)}100%{opacity:0;transform:scale(1.48)}}
+
+/* ULTRA 专属直角过载锁钳 [ | ] */
+.u-clamp{
+ position:absolute;top:2px;bottom:2px;width:6px;border:1.5px solid var(--y);opacity:0;pointer-events:none;
+ transition:opacity 150ms ease,transform 150ms ease;
+}
+[data-theme=light] .u-clamp{border-color:#141518}
+.u-clamp.l{left:-6px;border-right:0;transform:translateX(3px)}
+.u-clamp.r{right:-6px;border-left:0;transform:translateX(-3px)}
+.pk-effort[data-tier=ultra] .u-clamp{opacity:1;transform:translateX(0);animation:clampPulse .52s ease-in-out infinite alternate}
+.pk-effort[data-tier=ultra][data-fast=true] .u-clamp{animation-duration:.24s}
+@keyframes clampPulse{from{opacity:.52}to{opacity:1}}
+
+/* 中段：24px 机械保险闸门（3 枚串联方向中继灯 ▸ ▸ ▸） */
+.interlock-gate{
+ position:relative;height:46px;display:flex;align-items:center;justify-content:center;gap:1px;pointer-events:none;
+}
+.interlock-gate::before{
+ content:"";position:absolute;top:7px;bottom:7px;left:50%;width:1px;background:var(--g1);transform:translateX(-.5px);
+}
+.relay-led{width:6px;height:8px;color:var(--g1);position:relative;z-index:2;transition:color 120ms ease}
+.relay-led.on{color:var(--y)}
+[data-theme=light] .relay-led{color:rgba(20,21,24,.2)}
+[data-theme=light] .relay-led.on{color:#141518}
+.pk-effort[data-tier=persistent] .relay-led{color:var(--y);animation:relayRun .85s ease-in-out infinite}
+[data-theme=light] .pk-effort[data-tier=persistent] .relay-led{color:#141518}
+.pk-effort[data-tier=persistent][data-fast=true] .relay-led{animation-duration:.36s}
+.relay-led:nth-child(2){animation-delay:.14s!important}
+.relay-led:nth-child(3){animation-delay:.28s!important}
+@keyframes relayRun{0%,100%{opacity:1}50%{opacity:.38}}
+
+/* 右段：82px 独立永续反应舱 */
+.persist-col{display:flex;flex-direction:column;align-items:center;gap:5px}
+.persist-wrap{height:46px;width:100%;display:flex;align-items:center}
+#persistBay{
+ position:relative;width:100%;height:36px;padding:0;overflow:hidden;
+ background:var(--trough);border:1px solid var(--k4);
+ clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+ transition:border-color 160ms ease,background 160ms ease;
+}
+#persistBay:hover{border-color:var(--g3)}
+#persistBay.is-arm{border-color:var(--y);background:var(--y-dim)}
+#persistBay[aria-pressed=true]{border-color:var(--y);background:#0B0C0E}
+[data-theme=light] #persistBay[aria-pressed=true]{border-color:#141518;background:#141518}
+#persistCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.pb-state{
+ position:absolute;right:5px;bottom:2px;font:700 6.5px/1 var(--mono);letter-spacing:.06em;
+ color:var(--g2);pointer-events:none;z-index:2;
+}
+#persistBay[aria-pressed=true] .pb-state{color:var(--y)}
+[data-theme=light] #persistBay[aria-pressed=true] .pb-state{color:#FFE600}
+
+/* 底部全英文/阶梯符号刻度带（零中文） */
+.fader-labels{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:0 1px}
+.tick-btn{
+ display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+ min-width:34px;height:26px;padding:2px 4px;border:1px solid transparent;color:var(--g2);
+ font:700 8.5px/1 var(--display);letter-spacing:.08em;transition:color 120ms,border-color 120ms,background 120ms;
+}
+.tick-btn:hover{color:var(--w0)}
+.tick-btn.on{color:var(--w0)}
+.tick-bars{display:inline-flex;align-items:flex-end;gap:1.5px;height:7px}
+.tick-bars i{display:block;width:2.5px;background:var(--g2);opacity:.45}
+.tick-btn.on .tick-bars i{background:var(--y);opacity:1}
+[data-theme=light] .tick-btn.on .tick-bars i{background:#141518}
+.tick-bars i:nth-child(1){height:3px}
+.tick-bars i:nth-child(2){height:4px}
+.tick-bars i:nth-child(3){height:5px}
+.tick-bars i:nth-child(4){height:6px}
+.tick-bars i:nth-child(5){height:7px}
+.tick-btn.is-ultra .tick-u{width:14px;height:7px;color:var(--g2)}
+.pk-effort[data-tier=ultra] .tick-btn.on{background:var(--y);color:#0E0F11}
+.pk-effort[data-tier=ultra] .tick-btn.on .tick-u{color:#0E0F11}
+[data-theme=light] .pk-effort[data-tier=ultra] .tick-btn.on{background:#FFE600;border-color:#141518;color:#0E0F11}
+
+.persist-label{
+ display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+ width:100%;height:26px;padding:2px 5px;border:1px solid transparent;color:var(--g2);
+ font:700 8.5px/1 var(--display);letter-spacing:.09em;transition:color 120ms,background 120ms,border-color 120ms;
+}
+.persist-label:hover{color:var(--w0)}
+.persist-label.on{background:var(--w0);color:var(--bg)}
+[data-theme=light] .persist-label.on{background:#141518;color:#FFFFFF}
+.persist-label .inf-sym{font:700 10px/7px var(--mono);letter-spacing:0}
+
+/* 扫描确认微反馈 */
+.sweep-bar{
+ position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;z-index:5;opacity:0;
+ background:linear-gradient(90deg,transparent,var(--y),#FFFFFF,transparent);transform:translateX(-100%);
+}
+.is-sweeping .sweep-bar{animation:sweepConfirm 280ms ease-out}
+@keyframes sweepConfirm{0%{opacity:.95;transform:translateX(-100%)}100%{opacity:0;transform:translateX(100%)}}
+
+/* Eco 档位全面停止持续动画 */
+:root[data-power=eco] #pickerPanel,
+:root[data-power=eco] .persist-beacon,
+:root[data-power=eco] .persist-wave i,
+:root[data-power=eco] .fader-trough,
+:root[data-power=eco] .u-clamp,
+:root[data-power=eco] .relay-led,
+:root[data-power=eco] .bolt-ico,
+:root[data-power=eco] .fader-knob,
+:root[data-power=eco] .cmp-caret,
+:root[data-power=eco] .sweep-bar{animation:none!important;transition:none!important}
+
+/* 核心组件 B：精简模拟 Codex 底部输入舱 */
+#composer{
+ position:relative;background:var(--surface);border:1px solid var(--k4);box-shadow:var(--shadow);
+ padding:10px 12px 9px;display:flex;flex-direction:column;gap:9px;overflow:hidden;
+ clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px);
+}
+.cmp-line{font:13.5px/1.4 var(--sans);color:var(--g2);padding:2px 4px;display:flex;align-items:center;justify-content:space-between}
+.cmp-caret{display:inline-block;width:2px;height:14px;background:var(--y);vertical-align:-2px;margin-left:2px;animation:blink 1.05s steps(2,end) infinite}
+[data-theme=light] .cmp-caret{background:#141518}
+@keyframes blink{50%{opacity:0}}
+.cmp-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.trig{
+ height:30px;padding:0 11px;border:1px solid var(--g1);background:var(--panel);color:var(--w0);
+ font:700 12px/1 var(--display);letter-spacing:.03em;gap:7px;
+}
+.trig:hover,.trig[aria-expanded=true]{border-color:var(--y);background:var(--y-dim)}
+[data-theme=light] .trig:hover,[data-theme=light] .trig[aria-expanded=true]{border-color:#141518;background:rgba(255,230,0,.28)}
+.trig .chev{width:13px;height:13px;color:var(--g3);transition:transform 150ms ease}
+.trig[aria-expanded=true] .chev{transform:rotate(180deg)}
+.trig-mode-ico{width:15px;height:15px;color:var(--y)}
+[data-theme=light] .trig-mode-ico{color:#141518}
+.trig-dot{color:var(--g2);font-weight:400}
+#trigEffortLabel{font-family:var(--display);font-size:11.5px;letter-spacing:.04em;color:var(--y)}
+[data-theme=light] #trigEffortLabel{color:#141518}
+
+/* 底部输入舱快速小闪电按钮 */
+.fast-trig{
+ height:30px;padding:0 10px;border:1px solid var(--g1);background:var(--panel);color:var(--g3);
+ font:700 11.5px/1 var(--sans);gap:5px;transition:border-color 120ms,background 120ms;
+}
+.fast-trig:hover{border-color:var(--g3);color:var(--w0)}
+.fast-trig[aria-pressed=true]{background:var(--y);border-color:var(--y);color:#0E0F11}
+[data-theme=light] .fast-trig[aria-pressed=true]{background:#FFE600;border-color:#141518;color:#0E0F11}
+.fast-trig[aria-pressed=true] .bolt-ico{animation:boltPulse 1.05s ease-in-out infinite}
+
+.cmp-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.cmp-state{display:inline-flex;align-items:center;gap:6px;font:10px/1 var(--display);letter-spacing:.12em;color:var(--g3)}
+.cmp-state i{width:6px;height:6px;background:var(--y)}
+[data-theme=light] .cmp-state i{background:#141518}
+.cmp-send{
+ width:32px;height:30px;background:var(--y-badge-bg);color:var(--y-badge-fg);
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%);
+}
+.cmp-send:hover{background:var(--y2);color:var(--y-ink)}
+
+/* Toast */
+#toast{
+ position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:20;
+ background:var(--bar-bg);color:var(--bar-fg);border:1px solid var(--y);
+ padding:6px 12px;font:11px/1.2 var(--mono);letter-spacing:.05em;pointer-events:none;
+}
+#toast[hidden]{display:none}
+
+@media(max-width:680px){
+ .pk-keys,.bg-word,.bg-band,.brand-mark small{display:none}
+ #stage{padding:12px 10px 14px}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="icon-codex" viewBox="0 0 24 24">
+   <path d="M5 4h11l4 4v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+   <path d="M16 4v4h4m-12.5 3.2 2.9 2.3-2.9 2.3m4.7 0h4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="icon-gpt" viewBox="0 0 24 24">
+   <path style="fill:currentColor;stroke:none" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+  </symbol>
+  <symbol id="ico-bolt" viewBox="0 0 24 24">
+   <path d="M13.5 2.5 5 13.5h6l-1.5 8 9.5-11.5h-6l.5-7.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/>
+  </symbol>
+  <symbol id="ico-astra" viewBox="0 0 24 24">
+   <rect x="4" y="4" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35"/>
+   <rect x="8.5" y="8.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.35"/>
+   <path d="M12 1.5v5m0 11v5M1.5 12h5m11 0h5" stroke="currentColor" stroke-width="1.35"/>
+  </symbol>
+  <symbol id="ico-sol" viewBox="0 0 24 24">
+   <path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="1.35"/>
+   <path d="M4 9.5h16M8 13l2.6 2L8 17m5 0h3.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="square"/>
+  </symbol>
+  <symbol id="ico-terra" viewBox="0 0 24 24">
+   <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.35"/>
+   <path d="M12 2.5v3m0 13v3M2.5 12h3m13 0h3" stroke="currentColor" stroke-width="1.35"/>
+   <rect x="9.5" y="9.5" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.3"/>
+  </symbol>
+  <symbol id="ico-luna" viewBox="0 0 24 24">
+   <path d="M5 17h14M6.5 12.5h11M8.5 8h7" stroke="currentColor" stroke-width="1.45" stroke-linecap="square"/>
+   <rect x="10.5" y="3.5" width="3" height="3" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="ico-legacy" viewBox="0 0 24 24">
+   <rect x="5" y="5" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.25" stroke-dasharray="3 2"/>
+   <path d="M9 12h6M12 9v6" stroke="currentColor" stroke-width="1.25"/>
+  </symbol>
+  <symbol id="ico-down" viewBox="0 0 24 24">
+   <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+  </symbol>
+  <symbol id="ico-up" viewBox="0 0 24 24">
+   <path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/>
+  </symbol>
+  <symbol id="ico-tri" viewBox="0 0 6 8">
+   <path d="M0 0L6 4L0 8Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="ico-ultra-sl" viewBox="0 0 14 7">
+   <path d="M0 7L4 0h3L3 7Zm6 0L10 0h3L9 7Z" fill="currentColor"/>
+  </symbol>
+ </defs>
+</svg>
+
+<header id="topbar">
+ <div class="brand-mark">
+  <span class="brand-stripe" aria-hidden="true"></span>
+  <span>ENDFIELD // MODEL PICKER UI</span>
+  <small>PROTOCOL FADER · CANVAS BUS</small>
+ </div>
+ <div class="tb-group">
+  <div class="seg" role="group" aria-label="宿主模式切换">
+   <button type="button" data-mode="Codex" aria-pressed="true">CODEX</button>
+   <button type="button" data-mode="Chat" aria-pressed="false">CHAT</button>
+  </div>
+  <div class="seg" role="group" aria-label="性能档位切换">
+   <button type="button" data-power="overdrive" aria-pressed="false">OVERDRIVE</button>
+   <button type="button" data-power="balanced" aria-pressed="true">BALANCED</button>
+   <button type="button" data-power="eco" aria-pressed="false">ECO</button>
+  </div>
+  <span class="tb-vr"></span>
+  <button type="button" class="tb-btn" id="themeBtn">LIGHT LAB</button>
+  <button type="button" class="tb-btn" id="toggleBtn" aria-expanded="true">收起浮层</button>
+ </div>
+</header>
+
+<main id="stage">
+ <div class="bg-grid" aria-hidden="true"></div>
+ <div class="bg-grain" aria-hidden="true"></div>
+ <div class="bg-word" id="bgWord" aria-hidden="true">CODEX</div>
+ <div class="bg-band" id="bgBand" aria-hidden="true"><span>MODEL SELECTOR · SECTOR 04-B · REV 4.0</span></div>
+ <div class="bg-ruler" aria-hidden="true"></div>
+ <i class="corner-l tl" aria-hidden="true"></i><i class="corner-l tr" aria-hidden="true"></i>
+ <i class="corner-l bl" aria-hidden="true"></i><i class="corner-l br" aria-hidden="true"></i>
+ <div class="bg-meta" aria-hidden="true">SOURCE // DEMO DATA · OFFLINE PREVIEW</div>
+
+ <div id="workspace">
+  <!-- 核心组件 A：紧凑单弹窗模型选择器 -->
+  <section id="pickerPanel" role="dialog" aria-label="选择模型、快速模式与协议推杆" data-tier="standard">
+   <i class="persist-beacon" aria-hidden="true"></i>
+   <i class="sweep-bar" aria-hidden="true"></i>
+   <div class="pk-head">
+    <div class="pk-title">
+     <span class="pk-idx">04</span>
+     <span>MODEL // 模型切换</span>
+     <span class="pk-hatch" aria-hidden="true"></span>
+    </div>
+    <span class="pk-keys">↑↓ MODEL · DRAG/←→ BUS · OVER-PULL ∞</span>
+   </div>
+
+   <div class="pk-list" id="pkList">
+    <div class="sec-label"><span>PRIMARY // 主力模型</span><span>04</span></div>
+    <div id="primaryList"></div>
+    <div class="leg-wrap">
+     <button type="button" class="leg-toggle" id="legacyToggle" aria-expanded="false" aria-controls="legacyList">
+      <span>LEGACY // 历史模型 (05)</span>
+      <svg class="arr"><use href="#ico-down"/></svg>
+     </button>
+     <div id="legacyList" hidden></div>
+    </div>
+   </div>
+
+   <!-- 快速模式小闪电开关（与底部双向联动，平滑 2.6x 加速 Canvas 数据流） -->
+   <div class="fast-row" id="fastRow" data-fast="false">
+    <div class="fast-info">
+     <span class="bolt-box" aria-hidden="true"><svg class="i bolt-ico" style="width:14px;height:14px"><use href="#ico-bolt"/></svg></span>
+     <div class="fast-label">
+      <strong>FAST MODE · 快速</strong>
+      <span id="fastStatus">BUS 1.0X // STANDARD</span>
+     </div>
+    </div>
+    <button type="button" class="ind-switch" id="fastSwitch" role="switch" aria-checked="false" aria-label="切换快速模式"><i></i></button>
+   </div>
+
+   <!-- 终末地三段式「协议总线精密推杆」 -->
+   <div class="pk-effort" id="effortBox" data-tier="standard" data-fast="false">
+    <div class="eff-head">
+     <div class="eff-head-left">
+      <span>EFFORT // BUS</span>
+      <span class="fast-chip" id="fastChip">⚡ 2.6X</span>
+     </div>
+     <div class="eff-head-right">
+      <span class="persist-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="eff-badge" id="effBadge">03 // HIGH</span>
+     </div>
+    </div>
+
+    <div class="fader-stage" id="faderStage">
+     <!-- 左段：36px 主推杆凹槽 + 非重复 Canvas 2D 数据流 -->
+     <div class="main-fader-zone">
+      <div class="fader-shell" id="faderShell" role="slider" tabindex="0" aria-label="Protocol Effort Fader" aria-valuemin="0" aria-valuemax="6" aria-valuenow="2" aria-valuetext="High">
+       <div class="fader-trough" id="faderTrough">
+        <div class="trough-ruler" aria-hidden="true"></div>
+        <div class="trough-marks" id="troughMarks" aria-hidden="true"></div>
+        <div class="trough-ticks" id="troughTicks" aria-hidden="true"></div>
+        <canvas id="streamCanvas" aria-hidden="true"></canvas>
+        <span class="trough-tx" aria-hidden="true">TX▸</span>
+       </div>
+       <div class="fader-knob" id="faderKnob" aria-hidden="true">
+        <i class="snap-box"></i>
+        <i class="u-clamp l"></i>
+        <i class="u-clamp r"></i>
+        <div class="knob-body">
+         <i class="knob-cap"></i>
+         <i class="knob-ridge"></i>
+         <i class="knob-ridge main"></i>
+         <i class="knob-ridge"></i>
+         <i class="knob-cap b"></i>
+        </div>
+       </div>
+      </div>
+      <div class="fader-labels" id="faderLabels"></div>
+     </div>
+
+     <!-- 中段：24px 机械保险闸门（▸ ▸ ▸） -->
+     <div class="interlock-gate" id="interlockGate" aria-hidden="true">
+      <svg class="relay-led"><use href="#ico-tri"/></svg>
+      <svg class="relay-led"><use href="#ico-tri"/></svg>
+      <svg class="relay-led"><use href="#ico-tri"/></svg>
+     </div>
+
+     <!-- 右段：82px 独立永续反应舱 -->
+     <div class="persist-col" id="persistCol">
+      <div class="persist-wrap">
+       <button type="button" id="persistBay" aria-pressed="false" aria-label="Perpetual Infinity Mode" title="Click directly or over-pull past ULTRA">
+        <canvas id="persistCanvas" aria-hidden="true"></canvas>
+        <span class="pb-state" id="pbState">LOCKED</span>
+       </button>
+      </div>
+      <button type="button" class="persist-label" id="persistLabel">
+       <span class="inf-sym" aria-hidden="true">∞</span>
+       <span>∞ INF</span>
+      </button>
+     </div>
+    </div>
+   </div>
+  </section>
+
+  <!-- 核心组件 B：精简模拟 Codex 底部输入舱 -->
+  <section id="composer" aria-label="模拟输入舱触发栏">
+   <i class="sweep-bar" aria-hidden="true"></i>
+   <div class="cmp-line">
+    <span>向 <span id="cmpTarget">Codex</span> 发送指令…<i class="cmp-caret" aria-hidden="true"></i></span>
+    <span class="mono" style="font-size:10.5px;color:var(--g2)" id="cmpSummary">gpt-6.3-astra · high</span>
+   </div>
+   <div class="cmp-foot">
+    <button type="button" class="trig" id="modelTrig" aria-expanded="true" aria-controls="pickerPanel">
+     <svg class="trig-mode-ico" aria-hidden="true"><use id="trigModeIcon" href="#icon-codex"/></svg>
+     <span id="trigModelName">GPT-6.3-Astra</span>
+     <span class="trig-dot">·</span>
+     <span id="trigEffortLabel">High</span>
+     <svg class="chev" aria-hidden="true"><use href="#ico-down"/></svg>
+    </button>
+    <button type="button" class="fast-trig" id="fastTrig" aria-pressed="false" title="切换快速模式（平滑加速至 2.6X）">
+     <svg class="i bolt-ico" style="width:14px;height:14px"><use href="#ico-bolt"/></svg>
+     <span>快速</span>
+    </button>
+    <div class="cmp-right">
+     <span class="cmp-state"><i></i><span>LINK // DEMO</span></span>
+     <button type="button" class="cmp-send" id="sendBtn" aria-label="模拟发送确认"><svg class="i"><use href="#ico-up"/></svg></button>
+    </div>
+   </div>
+  </section>
+ </div>
+</main>
+
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)], root=document.documentElement;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+
+/* 全去中文符号化档位元数据与协议速率阶梯 */
+const EFFORT_META={
+ low:       {tick:'LOW',   short:'Low',   badge:'01 // LOW',      speed:18,  lanes:[1],     bars:1, density:0.34, yRatio:0.22},
+ medium:    {tick:'MED',   short:'Med',   badge:'02 // MED',      speed:28,  lanes:[0,2],   bars:2, density:0.48, yRatio:0.34},
+ high:      {tick:'HIGH',  short:'High',  badge:'03 // HIGH',     speed:42,  lanes:[0,1,2], bars:3, density:0.65, yRatio:0.48},
+ xhigh:     {tick:'XHIGH', short:'XHigh', badge:'04 // XHIGH',    speed:62,  lanes:[0,1,2], bars:4, density:0.78, yRatio:0.56},
+ max:       {tick:'MAX',   short:'Max',   badge:'05 // MAX',      speed:88,  lanes:[0,1,2], bars:5, density:0.95, yRatio:0.72},
+ ultra:     {tick:'ULTRA', short:'Ultra', badge:'OVR // ULTRA',   speed:175, lanes:[0,1,2], bars:0, density:1.0,  yRatio:0.82},
+ persistent:{tick:'∞ INF', short:'∞ Inf', badge:'∞ // PERPETUAL', speed:58,  lanes:[0,1,2], bars:0, density:0.82, yRatio:0.46}
+};
+
+const MODELS=[
+ {slug:'gpt-6.3-astra',name:'GPT-6.3-Astra',group:'primary',tag:'FLAGSHIP',ctx:272,ico:'ico-astra',levels:['low','medium','high','xhigh','max','ultra','persistent']},
+ {slug:'gpt-6.2-sol',name:'GPT-6.2-Sol',group:'primary',tag:'CODING',ctx:500,ico:'ico-sol',levels:['low','medium','high','xhigh','max','ultra']},
+ {slug:'gpt-6.1-terra',name:'GPT-6.1 Terra',group:'primary',tag:'VISION',ctx:500,ico:'ico-terra',levels:['low','medium','high','xhigh','max','ultra']},
+ {slug:'gpt-6-luna',name:'GPT-6-Luna',group:'primary',tag:'FAST',ctx:272,ico:'ico-luna',levels:['low','medium','high','xhigh','max']},
+ {slug:'gpt-6.2-astra',name:'GPT-6.2-Astra',group:'legacy',tag:'LEGACY',ctx:272,ico:'ico-legacy',levels:['low','medium','high','xhigh','max','ultra']},
+ {slug:'gpt-6.1-sol',name:'GPT-6.1-Sol',group:'legacy',tag:'LEGACY',ctx:500,ico:'ico-legacy',levels:['low','medium','high','xhigh','max','ultra']},
+ {slug:'gpt-6-astra',name:'GPT-6-Astra',group:'legacy',tag:'LEGACY',ctx:272,ico:'ico-legacy',levels:['low','medium','high','xhigh','max','ultra']},
+ {slug:'gpt-6-sol',name:'GPT-6-Sol',group:'legacy',tag:'LEGACY',ctx:272,ico:'ico-legacy',levels:['low','medium','high','xhigh','max','ultra']},
+ {slug:'gpt-5.6-luna',name:'GPT-5.6-Luna',group:'legacy',tag:'LEGACY',ctx:272,ico:'ico-legacy',levels:['low','medium','high','xhigh','max']}
+];
+
+const state={
+ mode:'Codex',
+ theme:'dark',
+ power:'balanced',
+ open:true,
+ fastMode:false,
+ selectedSlug:'gpt-6.3-astra',
+ effort:'high',
+ legacyOpen:false,
+ dragging:false,
+ dragRatio:0,
+ overPullPx:0
+};
+
+/* 双层非匀速永不断流引擎：3 条互质错速无缝环形主序列 + 10 枚独立变速超车包 */
+function buildLaneRing(count,lenMin,lenSpan,gapMin,gapSpan,seed,vMul,y){
+ const items=[];let cur=0;
+ for(let i=0;i<count;i++){
+  const h1=(i*17+seed*31)%97;
+  const h2=(i*29+seed*13)%89;
+  const len=lenMin+(h1%lenSpan);
+  const gap=gapMin+(h2%gapSpan);
+  items.push({start:cur,len,tone:((i*23+seed*7)%100)/100,sync:(i+seed)%7===0});
+  cur+=len+gap;
+ }
+ return {y,vMul,period:cur,offset:(seed*53)%cur,items};
+}
+const LANES=[
+ buildLaneRing(16,8,17,6,7,1,0.78,9),
+ buildLaneRing(17,10,17,6,6,2,1.00,17.5),
+ buildLaneRing(15,7,16,6,8,3,1.28,26)
+];
+const OVERTAKE_PKTS=Array.from({length:10},(_,i)=>({
+ lane:i%3,
+ x:(i*53)%420,
+ len:6+((i*5)%9),
+ vMul:1.35+((i*11)%54)/100,
+ isY:i%2===0
+}));
+/* 右舱双轨无缝回环序列 + 2 枚快速校验脉冲 */
+const LOOP_LANES=[
+ Object.assign(buildLaneRing(6,8,8,5,5,4,0.92,5),{dir:1}),
+ Object.assign(buildLaneRing(6,7,8,5,6,5,1.18,0),{dir:-1})
+];
+const FAST_LOOP_PULSES=[
+ {dir:1,x:10,vMul:1.72,len:7},
+ {dir:-1,x:48,vMul:1.95,len:6}
+];
+
+let speedMult=1, simTime=0, busRaf=0, lastNow=0, relayTimer=0, toastTimer=0;
+function notify(msg){
+ clearTimeout(toastTimer);
+ const t=$('toast');t.textContent=msg;t.hidden=false;
+ toastTimer=setTimeout(()=>t.hidden=true,1650);
+}
+function pulseSweep(el){
+ if(state.power==='eco')return;
+ el.classList.remove('is-sweeping');void el.offsetWidth;el.classList.add('is-sweeping');
+}
+function pulseSnap(){
+ if(state.power==='eco')return;
+ const k=$('faderKnob');k.classList.remove('is-snap');void k.offsetWidth;k.classList.add('is-snap');
+}
+function getModel(slug){return MODELS.find(m=>m.slug===slug)||MODELS[0]}
+function mainLevels(m){return m.levels.filter(l=>l!=='persistent')}
+function hasPersist(m){return m.levels.includes('persistent')}
+function effortTier(lvl){return lvl==='ultra'?'ultra':lvl==='persistent'?'persistent':'standard'}
+function shouldAnimate(){return state.power!=='eco'&&!document.hidden&&!reduced.matches&&state.open}
+
+function renderRow(m){
+ const active=m.slug===state.selectedSlug;
+ const btn=document.createElement('button');
+ btn.type='button';
+ btn.className='m-row'+(active?' active':'');
+ btn.dataset.slug=m.slug;
+ btn.setAttribute('aria-pressed',active);
+ btn.innerHTML=
+  '<span class="m-ico" aria-hidden="true"><svg class="i" style="width:15px;height:15px"><use href="#'+m.ico+'"/></svg></span>'+
+  '<span class="m-name">'+m.name+'</span>'+
+  '<span class="m-tag">'+m.tag+'</span>'+
+  '<span class="m-ctx">'+m.ctx+'K</span>'+
+  '<span class="m-check" aria-hidden="true"></span>';
+ btn.onclick=()=>selectModel(m.slug,true);
+ return btn;
+}
+function renderLists(){
+ $('primaryList').replaceChildren(...MODELS.filter(m=>m.group==='primary').map(renderRow));
+ $('legacyList').replaceChildren(...MODELS.filter(m=>m.group==='legacy').map(renderRow));
+ $('legacyToggle').setAttribute('aria-expanded',state.legacyOpen);
+ $('legacyList').hidden=!state.legacyOpen;
+}
+function renderFast(){
+ $('fastRow').dataset.fast=String(state.fastMode);
+ $('fastSwitch').setAttribute('aria-checked',state.fastMode);
+ $('fastStatus').textContent=state.fastMode?'BUS 2.6X // PRIORITY':'BUS 1.0X // STANDARD';
+ $('fastTrig').setAttribute('aria-pressed',state.fastMode);
+ $('effortBox').dataset.fast=String(state.fastMode);
+}
+function makeTickIcon(meta){
+ if(meta.bars===0){
+  return '<svg class="tick-u" viewBox="0 0 14 7" aria-hidden="true"><use href="#ico-ultra-sl"/></svg>';
+ }
+ let bars='';
+ for(let i=1;i<=5;i++)bars+='<i style="opacity:'+(i<=meta.bars?'':'0.14')+'"></i>';
+ return '<span class="tick-bars" aria-hidden="true">'+bars+'</span>';
+}
+function setRelayLit(count){
+ [...$('interlockGate').children].forEach((led,i)=>led.classList.toggle('on',i<count));
+}
+function positionKnob(ratio,litIdx,extraPx=0){
+ const clamped=Math.max(0,Math.min(1,ratio));
+ const tw=$('faderTrough').clientWidth||356;
+ $('faderKnob').style.transform='translate3d('+(clamped*tw+extraPx).toFixed(1)+'px,0,0)';
+ [...$('troughTicks').children].forEach((tk,i)=>tk.classList.toggle('lit',i<=litIdx));
+}
+function renderFaderUI(flashBadge=false){
+ const m=getModel(state.selectedSlug);
+ if(!m.levels.includes(state.effort))state.effort=m.levels.includes('high')?'high':m.levels[m.levels.length-1];
+ const ml=mainLevels(m);
+ const maxMain=ml.length-1;
+ const isPersist=state.effort==='persistent';
+ const canPersist=hasPersist(m);
+
+ $('faderStage').classList.toggle('no-persist',!canPersist);
+ const mainIdx=isPersist?maxMain:ml.indexOf(state.effort);
+ const ratio=state.dragging&&!isPersist?state.dragRatio:(isPersist?1:(maxMain>0?mainIdx/maxMain:0));
+ const tier=effortTier(state.effort);
+ const meta=EFFORT_META[state.effort];
+
+ $('effortBox').dataset.tier=tier;
+ $('pickerPanel').dataset.tier=tier;
+ const badge=$('effBadge');
+ badge.textContent=meta.badge;
+ if(flashBadge&&state.power!=='eco'){
+  badge.classList.remove('is-flash');void badge.offsetWidth;badge.classList.add('is-flash');
+ }
+
+ /* 独立永续舱 & 保险闸门状态 */
+ $('persistBay').setAttribute('aria-pressed',isPersist);
+ $('pbState').textContent=isPersist?'ACTIVE':'LOCKED';
+ $('persistLabel').classList.toggle('on',isPersist);
+ if(isPersist)setRelayLit(3);
+ else if(!state.dragging)setRelayLit(0);
+
+ const sh=$('faderShell');
+ sh.setAttribute('aria-valuemax',canPersist?ml.length:maxMain);
+ sh.setAttribute('aria-valuenow',isPersist?ml.length:mainIdx);
+ sh.setAttribute('aria-valuetext',meta.short);
+
+ const ticksWrap=$('troughTicks'), marksWrap=$('troughMarks');
+ if(ticksWrap.childElementCount!==ml.length){
+  ticksWrap.replaceChildren();marksWrap.replaceChildren();
+  ml.forEach((_,i)=>{
+   const pct=maxMain>0?(i/maxMain*100):0;
+   const tk=document.createElement('i');tk.style.left=pct+'%';ticksWrap.append(tk);
+   const mk=document.createElement('span');
+   mk.style.left=Math.max(4,Math.min(96,pct))+'%';
+   mk.textContent=String(i+1).padStart(2,'0');
+   marksWrap.append(mk);
+  });
+ }
+ const labelsWrap=$('faderLabels');
+ labelsWrap.replaceChildren();
+ ml.forEach(lvl=>{
+  const lm=EFFORT_META[lvl];
+  const b=document.createElement('button');
+  b.type='button';
+  b.className='tick-btn'+(!isPersist&&lvl===state.effort?' on':'')+(lvl==='ultra'?' is-ultra':'');
+  b.innerHTML=makeTickIcon(lm)+'<span>'+lm.tick+'</span>';
+  b.onclick=()=>selectEffort(lvl,true);
+  labelsWrap.append(b);
+ });
+ const damp=state.overPullPx>0?Math.min(7,state.overPullPx*0.22):0;
+ positionKnob(ratio,mainIdx,damp);
+ drawBusFrame();
+}
+
+/* ================================================================
+   Canvas 2D 非重复协议数据流渲染器（双画布单帧绘制，DPR <= 2）
+   ================================================================ */
+function busPalette(){
+ const light=root.dataset.theme==='light';
+ return light
+  ?{lane:'rgba(20,21,24,0.12)',y:'#D4AF00',yBright:'#FFE600',w:'#141518',mid:'#4B5563',hazardBg:'#141518',hazardFg:'#FFE600',fill:'rgba(20,21,24,0.08)',edge:'#141518',inf:'rgba(20,21,24,0.34)',infHi:'#FFE600'}
+  :{lane:'rgba(255,255,255,0.09)',y:'#FFF44F',yBright:'#FFF44F',w:'#F2F3F4',mid:'#8E95A0',hazardBg:'#141518',hazardFg:'rgba(255,244,79,0.28)',fill:'rgba(255,244,79,0.08)',edge:'#FFF44F',inf:'rgba(255,255,255,0.28)',infHi:'#FFF44F'};
+}
+function ensureCanvas(cv){
+ const w=cv.clientWidth,h=cv.clientHeight;
+ if(w<4||h<4)return null;
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ const bw=Math.round(w*dpr),bh=Math.round(h*dpr);
+ if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh}
+ const ctx=cv.getContext('2d');
+ if(!ctx)return null;
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ return {ctx,w,h};
+}
+function drawBusFrame(){
+ const mainC=ensureCanvas($('streamCanvas'));
+ const pal=busPalette();
+ const m=getModel(state.selectedSlug);
+ const ml=mainLevels(m);
+ const maxMain=ml.length-1;
+ const isPersist=state.effort==='persistent';
+ const isUltra=state.effort==='ultra';
+ const meta=EFFORT_META[state.effort];
+ const ratio=isPersist?1:(state.dragging?state.dragRatio:(maxMain>0?ml.indexOf(state.effort)/maxMain:0));
+ const laneY=[9,17.5,26];
+
+ if(mainC){
+  const {ctx,w,h}=mainC;
+  ctx.clearRect(0,0,w,h);
+  const fillX=Math.max(12,Math.min(w,ratio*w));
+
+  /* 右侧 ULTRA 警戒区暗灰斜纹预留（平时微弱隐匿） */
+  if(ml.includes('ultra')&&maxMain>0){
+   const uStart=((maxMain-0.6)/maxMain)*w;
+   ctx.save();
+   ctx.beginPath();ctx.rect(uStart,0,w-uStart,h);ctx.clip();
+   ctx.strokeStyle=isUltra?pal.hazardFg:(root.dataset.theme==='light'?'rgba(20,21,24,0.08)':'rgba(255,255,255,0.05)');
+   ctx.lineWidth=isUltra?5:3;
+   const shift=isUltra?((simTime*58*speedMult)%14):0;
+   for(let x=uStart-40+shift;x<w+40;x+=14){
+    ctx.beginPath();ctx.moveTo(x,h+4);ctx.lineTo(x+22,-4);ctx.stroke();
+   }
+   ctx.restore();
+  }
+
+  /* 3 条底轨导丝 */
+  for(let i=0;i<3;i++){
+   const activeLane=meta.lanes.includes(i)||isPersist;
+   ctx.fillStyle=activeLane?pal.lane:(root.dataset.theme==='light'?'rgba(20,21,24,0.04)':'rgba(255,255,255,0.03)');
+   ctx.fillRect(0,laneY[i]+1,w,1);
+  }
+
+  /* 已充能区裁切 */
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,fillX,h);ctx.clip();
+
+  /* 持续模式专属分支：双信号黄硬核母线 + 通轨精密垂直扫频格栅 + 双向共振光波 + 稳态核心流 */
+  if(isPersist){
+   const light=root.dataset.theme==='light';
+   /* 底层通电微光底板 */
+   ctx.fillStyle=light?'rgba(20,21,24,0.07)':'rgba(255,244,79,0.065)';
+   ctx.fillRect(0,0,w,h);
+
+   /* 主/副双向共振巡航光波中心位置 */
+   const mainWaveSpan=w+160;
+   const mainWaveX=((simTime*92*speedMult)%mainWaveSpan)-80;
+   const subWaveSpan=w+120;
+   const subWaveX=w+60-((simTime*54*speedMult)%subWaveSpan);
+
+   /* 主供能光波（宽 128px，信号黄 + 亮白核芯，向右直奔 ▸▸▸ 闸门） */
+   const mg=ctx.createLinearGradient(mainWaveX-64,0,mainWaveX+64,0);
+   mg.addColorStop(0,'transparent');
+   mg.addColorStop(0.35,light?'rgba(255,230,0,0.45)':'rgba(255,244,79,0.22)');
+   mg.addColorStop(0.62,light?'rgba(255,230,0,0.88)':'rgba(255,244,79,0.68)');
+   mg.addColorStop(0.78,light?'rgba(20,21,24,0.28)':'rgba(255,255,255,0.52)');
+   mg.addColorStop(1,'transparent');
+   ctx.fillStyle=mg;
+   ctx.fillRect(mainWaveX-64,2,128,h-4);
+
+   /* 副校准回流波（宽 76px，冷银白柔和左扫，与右舱闭环共振） */
+   const sg=ctx.createLinearGradient(subWaveX-38,0,subWaveX+38,0);
+   sg.addColorStop(0,'transparent');
+   sg.addColorStop(0.5,light?'rgba(20,21,24,0.22)':'rgba(255,255,255,0.22)');
+   sg.addColorStop(1,'transparent');
+   ctx.fillStyle=sg;
+   ctx.fillRect(subWaveX-38,2,76,h-4);
+
+   /* 通轨精密垂直分度格栅（每 8px 一根，随双光波扫过动态提亮） */
+   for(let x=4;x<w;x+=8){
+    const dMain=Math.max(0,1-Math.abs(x-mainWaveX)/64);
+    const dSub=Math.max(0,1-Math.abs(x-subWaveX)/40);
+    const energy=Math.min(1,dMain+dSub*0.65);
+    const isMajor=x%32===4;
+    if(light){
+     ctx.fillStyle=energy>0.55?'#141518':(energy>0.2?'rgba(20,21,24,0.58)':(isMajor?'rgba(20,21,24,0.34)':'rgba(20,21,24,0.18)'));
+     ctx.fillRect(x,2.5,energy>0.7?1.5:1,h-5);
+     if(energy>0.65){
+      ctx.fillStyle='#FFE600';
+      ctx.fillRect(x+1,6,1,h-12);
+     }
+    }else{
+     ctx.fillStyle=energy>0.72?'#FFFFFF':(energy>0.32?'rgba(255,244,79,'+(0.35+energy*0.65).toFixed(2)+')':(isMajor?'rgba(242,243,244,0.26)':'rgba(255,255,255,0.13)'));
+     ctx.fillRect(x,2.5,1,h-5);
+    }
+   }
+
+   /* 中央稳态核芯光丝与 5 枚匀速向右递送的正交能量微方点 */
+   const cy=Math.round(h/2)-0.5;
+   ctx.fillStyle=light?'rgba(20,21,24,0.5)':'rgba(255,244,79,0.55)';
+   ctx.fillRect(0,cy,w,1.5);
+   const step=w/5;
+   const beadShift=(simTime*66*speedMult)%step;
+   for(let i=0;i<=5;i++){
+    const bx=i*step+beadShift-10;
+    if(bx<-8||bx>w+8)continue;
+    ctx.fillStyle=light?'#141518':'#FFFFFF';
+    ctx.fillRect(bx-2,cy-1.25,4,4);
+    ctx.fillStyle=light?'#FFE600':'#FFF44F';
+    ctx.fillRect(bx-1,cy-0.25,2,2);
+   }
+
+   /* 上下全长双信号黄硬核电源母线 */
+   if(light){
+    ctx.fillStyle='#141518';
+    ctx.fillRect(0,0,w,2);
+    ctx.fillRect(0,h-2,w,2);
+    ctx.fillStyle='#FFE600';
+    ctx.fillRect(0,2,w,1);
+    ctx.fillRect(0,h-3,w,1);
+   }else{
+    ctx.fillStyle='#FFF44F';
+    ctx.fillRect(0,1,w,1.5);
+    ctx.fillRect(0,h-2.5,w,1.5);
+   }
+  }else{
+   /* 常规 5 档与 ULTRA：3 条互质错速无缝环形主序列 + 10 枚独立变速超车包 */
+   if(isUltra){
+    ctx.fillStyle=root.dataset.theme==='light'?'rgba(255,230,0,0.18)':'rgba(255,244,79,0.08)';
+    ctx.fillRect(0,0,fillX,h);
+    ctx.strokeStyle=root.dataset.theme==='light'?'rgba(20,21,24,0.22)':'rgba(255,244,79,0.22)';
+    ctx.lineWidth=6;
+    const sh=(simTime*96*speedMult)%18;
+    for(let x=-40+sh;x<fillX+40;x+=18){
+     ctx.beginPath();ctx.moveTo(x,h+6);ctx.lineTo(x+24,-6);ctx.stroke();
+    }
+   }else{
+    ctx.fillStyle=pal.fill;
+    ctx.fillRect(0,0,fillX,h);
+   }
+
+   const trailBoost=(state.effort==='xhigh'||state.effort==='max'||isUltra?1.35:1)*(speedMult>1.2?1.75:1);
+   const light=root.dataset.theme==='light';
+   const ph=isUltra?3.5:3;
+
+   /* 底层：无缝环形主序列（绝不删包，数学保证永不断流） */
+   LANES.forEach((lane,li)=>{
+    if(!meta.lanes.includes(li))return;
+    const py=lane.y;
+    const cyclesStart=-Math.ceil(lane.period/lane.period);
+    const maxOffset=fillX+lane.period;
+    for(let base=cyclesStart*lane.period+lane.offset-lane.period;base<maxOffset;base+=lane.period){
+     for(const item of lane.items){
+      const px=base+item.start;
+      const pw=isUltra?item.len*1.2:item.len;
+      if(px+pw<-24||px>fillX+8)continue;
+      const nearKnob=fillX-px-pw<14&&fillX-px>0;
+      const isYellow=item.tone<meta.yRatio;
+      const baseCol=nearKnob?pal.yBright:(isYellow?(light?'#D9B600':pal.y):(item.sync?pal.w:pal.mid));
+      if(trailBoost>1.15){
+       ctx.save();
+       ctx.globalAlpha=isUltra?0.48:0.28;
+       ctx.fillStyle=baseCol;
+       ctx.fillRect(px-pw*0.42*trailBoost,py+1,pw*0.42*trailBoost,1);
+       ctx.restore();
+      }
+      ctx.fillStyle=baseCol;
+      ctx.fillRect(px,py,pw,ph);
+      if(item.sync&&(state.effort==='max'||isUltra)){
+       ctx.fillStyle=light?'rgba(20,21,24,0.34)':'rgba(255,255,255,0.42)';
+       ctx.fillRect(px+pw-2,4,1.5,h-8);
+      }
+     }
+    }
+   });
+
+   /* 表层：独立变速超车数据包（非匀速层次，不破坏主序列连续性） */
+   const overSpan=w+60;
+   OVERTAKE_PKTS.forEach((op,idx)=>{
+    if(!meta.lanes.includes(op.lane))return;
+    if(state.effort==='low'&&idx>2)return;
+    const ox=(op.x%overSpan)-30;
+    if(ox+op.len<-18||ox>fillX+8)return;
+    const py=laneY[op.lane];
+    const col=op.isY?(light?'#FFE600':'#FFF44F'):(light?'#141518':'#FFFFFF');
+    ctx.save();
+    ctx.globalAlpha=isUltra?0.95:0.78;
+    ctx.fillStyle=col;
+    ctx.fillRect(ox-op.len*0.85,py+1,op.len*0.85,1);
+    ctx.fillRect(ox,py-0.5,op.len,ph+0.5);
+    ctx.restore();
+   });
+
+   /* FAST 模式高速亮白前导校准线 */
+   if(speedMult>1.25){
+    const lx=((simTime*240*speedMult)%(fillX+120))-60;
+    const lg=ctx.createLinearGradient(lx-54,0,lx+10,0);
+    lg.addColorStop(0,'transparent');
+    lg.addColorStop(0.75,light?'#141518':'#FFFFFF');
+    lg.addColorStop(1,'transparent');
+    ctx.fillStyle=lg;
+    ctx.fillRect(lx-54,h/2-0.75,64,1.5);
+   }
+
+   /* ULTRA 上下边轨疾掠扫光束 */
+   if(isUltra){
+    const tx=((simTime*290*speedMult)%(fillX+110))-55;
+    const bx=fillX-(((simTime*340*speedMult)%(fillX+110))-55);
+    ctx.fillStyle=pal.yBright;
+    ctx.fillRect(tx,0,48,2);
+    ctx.fillRect(bx,h-2,48,2);
+   }
+  }
+
+  /* 推杆前沿能量收束微亮线 */
+  if(!isPersist){
+   ctx.fillStyle=pal.edge;
+   ctx.fillRect(Math.max(0,fillX-2),0,2,h);
+  }
+  ctx.restore();
+ }
+
+ /* 右段：独立永续反应舱 Canvas（双轨回环流 + ∞ 轨迹巡航光点） */
+ if(hasPersist(m)){
+  const pC=ensureCanvas($('persistCanvas'));
+  if(pC){
+   const {ctx,w,h}=pC;
+   ctx.clearRect(0,0,w,h);
+   const on=isPersist;
+   if(on){
+    ctx.fillStyle=root.dataset.theme==='light'?'rgba(255,230,0,0.09)':'rgba(255,244,79,0.06)';
+    ctx.fillRect(0,0,w,h);
+    /* 双轨无缝回环数据流（上向右，下向左，永不断流）+ 快速校验脉冲 */
+    LOOP_LANES.forEach(lane=>{
+     const ly=lane.dir>0?5:h-8;
+     for(let base=lane.offset-lane.period*2;base<w+lane.period;base+=lane.period){
+      for(const item of lane.items){
+       const raw=base+item.start;
+       const lx=lane.dir>0?raw:(w-raw-item.len);
+       if(lx+item.len<-10||lx>w+10)continue;
+       ctx.fillStyle=item.tone<0.45?(root.dataset.theme==='light'?'#FFE600':pal.y):(root.dataset.theme==='light'?'#FFFFFF':'#F2F3F4');
+       ctx.fillRect(lx,ly,item.len,2);
+      }
+     }
+    });
+    FAST_LOOP_PULSES.forEach(fp=>{
+     const ly=fp.dir>0?5:h-8;
+     const lx=fp.dir>0?(fp.x%(w+24)-12):(w-(fp.x%(w+24))+12-fp.len);
+     ctx.fillStyle='#FFFFFF';
+     ctx.fillRect(lx,ly-0.5,fp.len,3);
+    });
+   }
+   /* 极简 1px 工业闭环 ∞ 轨迹 */
+   const cx=w/2,cy=h/2,rx=18,ry=6.5;
+   const infPt=a=>{
+    const s=Math.sin(a),c=Math.cos(a),d=1+s*s;
+    return [cx+(rx*c)/d,cy+(ry*s*c)/d*1.8];
+   };
+   ctx.beginPath();
+   for(let i=0;i<=48;i++){
+    const [x,y]=infPt(i/48*Math.PI*2);
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   }
+   ctx.closePath();
+   ctx.strokeStyle=on?(root.dataset.theme==='light'?'#FFE600':pal.y):pal.inf;
+   ctx.lineWidth=on?1.5:1.1;
+   ctx.stroke();
+
+   if(on){
+    /* 沿 ∞ 轨迹持续巡航的亮白/黄核心光点 + 尾迹 */
+    const head=simTime*2.15*speedMult;
+    for(let k=6;k>=0;k--){
+     const [px,py]=infPt(head-k*0.14);
+     ctx.save();
+     ctx.globalAlpha=k===0?1:(0.7-k*0.1);
+     ctx.fillStyle=k===0?'#FFFFFF':(root.dataset.theme==='light'?'#FFE600':pal.y);
+     const sz=k===0?4:2.5;
+     ctx.fillRect(px-sz/2,py-sz/2,sz,sz);
+     ctx.restore();
+    }
+   }
+  }
+ }
+}
+
+function tickBus(now){
+ if(!shouldAnimate()){busRaf=0;return}
+ const dt=lastNow?Math.min(0.05,(now-lastNow)/1000):0.016;
+ lastNow=now;
+ /* speedMult 平滑插值至 2.6x 或阻尼回落至 1.0x */
+ const target=state.fastMode?2.6:1.0;
+ const k=state.fastMode?0.16:0.10;
+ speedMult+=(target-speedMult)*k;
+ if(Math.abs(target-speedMult)<0.01)speedMult=target;
+ simTime+=dt;
+
+ const baseSpd=EFFORT_META[state.effort].speed;
+ const overSpan=($('streamCanvas').clientWidth||360)+60;
+ for(const lane of LANES){
+  lane.offset=(lane.offset+baseSpd*lane.vMul*speedMult*dt)%lane.period;
+ }
+ for(const op of OVERTAKE_PKTS){
+  op.x=(op.x+baseSpd*op.vMul*speedMult*dt)%overSpan;
+ }
+ if(state.effort==='persistent'){
+  for(const lane of LOOP_LANES){
+   lane.offset=(lane.offset+42*lane.vMul*speedMult*dt)%lane.period;
+  }
+  for(const fp of FAST_LOOP_PULSES){
+   fp.x=(fp.x+56*fp.vMul*speedMult*dt)%106;
+  }
+ }
+ drawBusFrame();
+ busRaf=requestAnimationFrame(tickBus);
+}
+function syncBusLoop(){
+ if(shouldAnimate()){
+  if(!busRaf){lastNow=performance.now();busRaf=requestAnimationFrame(tickBus)}
+ }else{
+  if(busRaf){cancelAnimationFrame(busRaf);busRaf=0}
+  speedMult=state.fastMode?2.6:1.0;
+  drawBusFrame();
+ }
+}
+
+function renderComposer(){
+ const m=getModel(state.selectedSlug);
+ const lm=EFFORT_META[state.effort];
+ $('trigModelName').textContent=m.name;
+ $('trigEffortLabel').textContent=lm.short;
+ $('cmpSummary').textContent=m.slug+' · '+state.effort+(state.fastMode?' · fast':'');
+ $('cmpTarget').textContent=state.mode;
+ $('trigModeIcon').setAttribute('href',state.mode==='Codex'?'#icon-codex':'#icon-gpt');
+ $('modelTrig').setAttribute('aria-expanded',state.open);
+ $('toggleBtn').setAttribute('aria-expanded',state.open);
+ $('toggleBtn').textContent=state.open?'收起浮层':'展开浮层';
+ $('pickerPanel').classList.toggle('is-closed',!state.open);
+ $('bgWord').textContent=state.mode.toUpperCase();
+ $('bgBand').firstElementChild.textContent='MODEL SELECTOR · '+(state.mode==='Codex'?'SECTOR 04-B':'SECTOR 02-A')+' · REV 4.0';
+}
+function renderAll(){renderLists();renderFast();renderFaderUI(false);renderComposer();syncBusLoop()}
+
+function selectModel(slug,withFeedback=false){
+ const m=getModel(slug);
+ state.selectedSlug=m.slug;
+ state.overPullPx=0;
+ if(!m.levels.includes(state.effort))state.effort=m.levels.includes('high')?'high':m.levels[m.levels.length-1];
+ renderAll();
+ if(withFeedback){
+  pulseSweep($('composer'));
+  notify('MODEL // '+m.name+' · '+EFFORT_META[state.effort].short);
+ }
+}
+function selectEffort(lvl,withFeedback=false,fromBayClick=false){
+ const m=getModel(state.selectedSlug);
+ if(!m.levels.includes(lvl))return;
+ const changed=state.effort!==lvl;
+ state.overPullPx=0;
+ clearTimeout(relayTimer);
+ if(lvl==='persistent'&&fromBayClick&&state.power!=='eco'&&changed){
+  /* 180ms 串联点亮中继灯点火效果 */
+  setRelayLit(1);
+  relayTimer=setTimeout(()=>setRelayLit(2),60);
+  setTimeout(()=>{setRelayLit(3)},120);
+ }
+ state.effort=lvl;
+ renderFaderUI(changed);
+ renderComposer();
+ if(withFeedback){
+  if(lvl!=='persistent')pulseSnap();
+  pulseSweep($('composer'));
+  if(changed)notify('EFFORT // '+EFFORT_META[lvl].badge);
+ }
+ syncBusLoop();
+}
+function toggleFast(){
+ state.fastMode=!state.fastMode;
+ renderFast();renderComposer();
+ pulseSweep($('composer'));
+ if(!shouldAnimate())drawBusFrame();
+ notify('FAST // '+(state.fastMode?'2.6X ON':'1.0X OFF'));
+}
+function setOpen(on){
+ state.open=on;
+ renderComposer();
+ if(on)requestAnimationFrame(()=>{renderFaderUI(false);syncBusLoop()});
+ else syncBusLoop();
+}
+
+/* 主轨连续拖拽 + 0.22x 弹性过拉阻尼 + 越过保险闸门锁定独立 ∞ INF 舱 */
+function handleDragClientX(clientX,isEnd=false){
+ const m=getModel(state.selectedSlug);
+ const ml=mainLevels(m);
+ const maxMain=ml.length-1;
+ const canPersist=hasPersist(m);
+ const rect=$('faderTrough').getBoundingClientRect();
+ const overPx=Math.max(0,clientX-rect.right);
+
+ if(canPersist&&overPx>0){
+  state.overPullPx=overPx;
+  const leds=overPx>=16?3:(overPx>=10?2:(overPx>=4?1:0));
+  setRelayLit(leds);
+  const unlock=state.effort==='persistent'?overPx>=6:overPx>=18;
+  if(unlock){
+   $('persistBay').classList.add('is-arm');
+   if(state.effort!=='persistent'){
+    state.effort='persistent';
+    state.dragRatio=1;
+    renderFaderUI(true);
+    renderComposer();
+   }else{
+    setRelayLit(3);
+   }
+   if(isEnd){
+    state.overPullPx=0;
+    $('persistBay').classList.remove('is-arm');
+    renderFaderUI(true);
+    pulseSweep($('composer'));
+    notify('EFFORT // ∞ // PERPETUAL');
+   }
+   return;
+  }
+  /* 阻尼过拉态：推杆仅位移 0.22x，制造真实顶开闸门手感 */
+  $('persistBay').classList.toggle('is-arm',overPx>=10);
+  if(state.effort!=='ultra'&&ml.includes('ultra')){
+   state.effort='ultra';renderFaderUI(true);renderComposer();
+  }else{
+   positionKnob(1,maxMain,Math.min(7,overPx*0.22));
+  }
+  if(isEnd){
+   state.overPullPx=0;
+   $('persistBay').classList.remove('is-arm');
+   setRelayLit(0);
+   positionKnob(1,maxMain,0);
+   pulseSnap();pulseSweep($('composer'));
+  }
+  return;
+ }
+
+ state.overPullPx=0;
+ $('persistBay').classList.remove('is-arm');
+ setRelayLit(0);
+ const ratio=rect.width>0?Math.max(0,Math.min(1,(clientX-rect.left)/rect.width)):0;
+ state.dragRatio=ratio;
+ const idx=Math.round(ratio*maxMain);
+ const nextLvl=ml[idx];
+ const changed=nextLvl!==state.effort;
+ state.effort=nextLvl;
+ if(changed){
+  renderFaderUI(true);
+  renderComposer();
+ }else{
+  positionKnob(isEnd?(maxMain>0?idx/maxMain:0):ratio,idx,0);
+ }
+ if(isEnd){
+  renderFaderUI(true);
+  pulseSnap();pulseSweep($('composer'));
+  notify('EFFORT // '+EFFORT_META[state.effort].badge);
+ }
+}
+const sh=$('faderShell');
+sh.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;
+ state.dragging=true;sh.classList.add('is-dragging');
+ try{sh.setPointerCapture(e.pointerId)}catch(_){}
+ handleDragClientX(e.clientX,false);
+});
+sh.addEventListener('pointermove',e=>{if(state.dragging)handleDragClientX(e.clientX,false)});
+const endSlide=e=>{
+ if(!state.dragging)return;
+ state.dragging=false;sh.classList.remove('is-dragging');
+ try{sh.releasePointerCapture(e.pointerId)}catch(_){}
+ handleDragClientX(e.clientX,true);
+};
+sh.addEventListener('pointerup',endSlide);
+sh.addEventListener('pointercancel',endSlide);
+
+/* 独立 ∞ INF 舱直接点击选取 */
+$('persistBay').onclick=()=>selectEffort('persistent',true,true);
+$('persistLabel').onclick=()=>selectEffort('persistent',true,true);
+
+/* 控件绑定 */
+$('legacyToggle').onclick=()=>{state.legacyOpen=!state.legacyOpen;renderLists()};
+$('fastSwitch').onclick=toggleFast;
+$('fastTrig').onclick=toggleFast;
+$('modelTrig').onclick=()=>setOpen(!state.open);
+$('toggleBtn').onclick=()=>setOpen(!state.open);
+$('sendBtn').onclick=()=>{
+ const m=getModel(state.selectedSlug);
+ pulseSweep($('composer'));
+ notify('SEND // '+m.slug+' · '+state.effort+(state.fastMode?' · 2.6x':''));
+};
+$('themeBtn').onclick=()=>{
+ state.theme=state.theme==='dark'?'light':'dark';
+ root.dataset.theme=state.theme;
+ $('themeBtn').textContent=state.theme==='dark'?'LIGHT LAB':'DARK PROTOCOL';
+ drawBusFrame();
+ notify('THEME // '+(state.theme==='dark'?'Dark Protocol':'Light Lab'));
+};
+all('[data-mode]').forEach(b=>b.onclick=()=>{
+ state.mode=b.dataset.mode;
+ all('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ renderComposer();
+ notify('MODE // '+state.mode);
+});
+all('[data-power]').forEach(b=>b.onclick=()=>{
+ state.power=b.dataset.power;
+ root.dataset.power=state.power;
+ all('[data-power]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ syncBusLoop();
+ notify('POWER // '+state.power.toUpperCase());
+});
+document.addEventListener('visibilitychange',syncBusLoop);
+reduced.addEventListener('change',syncBusLoop);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(state.open)setOpen(false);return}
+ if(!state.open)return;
+ const vis=MODELS.filter(m=>m.group==='primary'||state.legacyOpen);
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  e.preventDefault();
+  const cur=Math.max(0,vis.findIndex(m=>m.slug===state.selectedSlug));
+  const next=vis[(cur+(e.key==='ArrowDown'?1:vis.length-1))%vis.length];
+  selectModel(next.slug,false);
+  const node=document.querySelector('.m-row[data-slug="'+next.slug+'"]');
+  if(node)node.scrollIntoView({block:'nearest'});
+ }else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();
+  const m=getModel(state.selectedSlug);
+  const i=m.levels.indexOf(state.effort);
+  const ni=Math.max(0,Math.min(m.levels.length-1,i+(e.key==='ArrowRight'?1:-1)));
+  selectEffort(m.levels[ni],true,m.levels[ni]==='persistent');
+ }
+});
+window.addEventListener('resize',()=>renderFaderUI(false));
+
+renderAll();
+</script>
+</body>
+</html>
